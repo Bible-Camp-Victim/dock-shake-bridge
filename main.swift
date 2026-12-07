@@ -223,7 +223,23 @@ func write(_ url: URL, into current: inout Press, renewal: Bool) {
     log("\(renewal ? "renewed" : "nudged") drag pasteboard with \(url.path) ok=\(ok) changeCount=\(dragPasteboard.changeCount)")
 }
 
-// Poll slowly while idle and quickly while a button is held.
+// Sleep until the left button goes down anywhere (a global monitor needs no
+// permission for mouse events), then follow the press at 60 Hz until release.
+// Idle cost is zero wakeups. `--poll` keeps the old 20 Hz polling instead.
+var pressTimer: Timer?
+func followPress() {
+    guard pressTimer == nil else { return }
+    tick()
+    pressTimer = Timer(timeInterval: 1.0 / 60, repeats: true) { timer in
+        tick()
+        if NSEvent.pressedMouseButtons & 1 == 0 {
+            timer.invalidate()
+            pressTimer = nil
+        }
+    }
+    RunLoop.main.add(pressTimer!, forMode: .common)
+}
+
 var idleTimer: Timer?
 func schedule() {
     idleTimer?.invalidate()
@@ -248,7 +264,12 @@ if let index = CommandLine.arguments.firstIndex(of: "--write"), index + 1 < Comm
 }
 
 log("dock-shake-bridge started, accessibility=\(AXIsProcessTrusted())")
-schedule()
+var monitor: Any?
+if !CommandLine.arguments.contains("--poll") {
+    monitor = NSEvent.addGlobalMonitorForEvents(matching: .leftMouseDown) { _ in followPress() }
+}
+if monitor == nil { schedule() }
+log("mode: \(monitor == nil ? "polling" : "event-driven")")
 // Run as an app with no Dock icon or menu bar: Droppy ignored drag
 // pasteboard changes made by a bare background process started by launchd.
 let app = NSApplication.shared

@@ -19,8 +19,10 @@ Droppy also clears its drag state about two seconds into some drags
 
 ## What this does
 
-A background agent app (no window, no Dock icon, no permissions needed) polls
-the mouse button: 20 Hz idle, 60 Hz while the button is held. When a press
+A background agent app (no window, no Dock icon, no permissions needed) sleeps
+until the left mouse button goes down (a global mouse-down monitor), then
+follows the press at 60 Hz until release. Idle, it has zero wakeups and uses
+about 8 MB of memory. `--poll` switches back to 20 Hz polling. When a press
 lands on an open Dock stack (a Dock-owned window covering at least 90% of a
 screen, so Notification Center's transparent overlay doesn't confuse it) and
 turns into a drag (more than 10 pt plus 0.12 s), and the Dock hasn't touched
@@ -56,7 +58,8 @@ shake.
 
 Installs `~/Library/Application Support/DockShakeBridge/DockShakeBridge.app`
 (ad-hoc signed, `LSUIElement`) and the LaunchAgent
-`local.nicholas.dock-shake-bridge`, which starts it with `open -g -j` at login.
+`local.nicholas.dock-shake-bridge`, which starts it with `open -g -j` at every
+login.
 Debug: run the binary inside the app with `--verbose`.
 
 Remove it once Droppy arms the shake for Dock private-pasteboard drags itself.
